@@ -10,6 +10,7 @@ import io.ktor.client.request.header
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpStatusCode
+import io.ktor.websocket.CloseReason
 import io.ktor.websocket.Frame
 import io.ktor.websocket.readText
 import java.util.concurrent.CopyOnWriteArrayList
@@ -238,15 +239,34 @@ class RemoteServerTest {
         }
     }
 
-    @Test fun staleSessionLinkIsRejected() = runBlocking {
+    @Test fun staleSessionLinkIsRejected() = runBlocking { staleLinkIsClosedWithoutReply(authDelayMs = 0) }
+
+    @Test fun staleSessionLinkIsRejectedEvenIfTheCloseArrivesBeforeTheAuth() = runBlocking {
+        staleLinkIsClosedWithoutReply(authDelayMs = 500)
+    }
+
+    /**
+     * The server closes the link of a past session right after the upgrade (see
+     * `RemoteServer.handleSocket`), so the first frame of a client may find the socket already
+     * closed. Ktor then cancels `outgoing` and a suspending `send` throws CancellationException:
+     * whether it did depended on who won the race, which made the test fail now and then. A
+     * closed socket is a rejection too, so the AUTH is offered with `trySend` (it reports a closed
+     * socket instead of throwing) and the test states what it is about: no reply to the old
+     * link, an explicit policy close, and no controller registered.
+     */
+    private suspend fun staleLinkIsClosedWithoutReply(authDelayMs: Long) {
         val old = ws
         val oldPin = server.pin
         server.stop()
         assertTrue(server.start(lanIp = null))
         client.webSocket(old) {
-            send(Frame.Text("AUTH:$oldPin"))
+            delay(authDelayMs)
+            outgoing.trySend(Frame.Text("AUTH:$oldPin"))
             assertNull(next(1_500))
+            val reason = withTimeout(3_000) { closeReason.await() }
+            assertEquals(CloseReason.Codes.VIOLATED_POLICY, reason?.knownReason)
         }
+        assertTrue(server.controllers.value.isEmpty())
     }
 
     @Test fun kickedControllerCannotResumeWithItsToken() = runBlocking {
