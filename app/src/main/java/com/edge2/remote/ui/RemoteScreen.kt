@@ -752,6 +752,9 @@ private fun ShareDialog(
 private fun ShareBlock(title: String, hint: String, url: String) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
+    // Resolved during composition so they follow a locale change (lint: LocalContextGetResourceValueCall).
+    val linkCopied = stringResource(R.string.link_copied)
+    val shareVia = stringResource(R.string.share_via)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
         Text(hint, style = MaterialTheme.typography.bodySmall)
@@ -760,14 +763,14 @@ private fun ShareBlock(title: String, hint: String, url: String) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             GhostChip(stringResource(R.string.action_copy)) {
                 clipboard.setText(AnnotatedString(url))
-                Toast.makeText(context, context.getString(R.string.link_copied), Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, linkCopied, Toast.LENGTH_SHORT).show()
             }
             GhostChip(stringResource(R.string.action_send)) {
                 val send = Intent(Intent.ACTION_SEND).apply {
                     type = "text/plain"
                     putExtra(Intent.EXTRA_TEXT, url)
                 }
-                context.startActivity(Intent.createChooser(send, context.getString(R.string.share_via)))
+                context.startActivity(Intent.createChooser(send, shareVia))
             }
         }
         var qr by remember(url) { mutableStateOf<ImageBitmap?>(null) }
