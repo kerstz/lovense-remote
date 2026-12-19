@@ -9,7 +9,11 @@ plugins {
 
 android {
     namespace = "com.edge2.remote"
-    compileSdk = 35
+    // Compose 1.13 (BOM 2026.12.00) needs API 37.1 or later to compile. Only
+    // compileSdk moves: targetSdk (runtime behaviour) and minSdk stay as they are.
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
 
     defaultConfig {
         applicationId = "com.edge2.remote"
