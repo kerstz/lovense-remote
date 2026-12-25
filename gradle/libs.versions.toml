@@ -11,7 +11,7 @@ ktor = "3.6.1"
 zxing = "3.5.4"
 sshj = "0.41.2"
 slf4jSimple = "2.0.20"
-bouncycastle = "1.86"
+bouncycastle = "1.87"
 junit = "4.13.2"
 
 [libraries]
